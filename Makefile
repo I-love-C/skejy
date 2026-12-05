@@ -3,14 +3,22 @@ LINUX_BUILD_DIR = build/linux
 WINDOWS_BUILD_DIR = build/windows
 
 WINDOWS_TOOLCHAIN=../../windows-toolchain.cmake
+DOCKER_IMAGE_NAME=skejy-builder-source
 
 APP_NAME = skejy
 
 .PHONY: all linux windows clean
-all: linux windows
+all: linux windows docker
 
 run_linux: linux
 	$(DEPLOY_DIR)/$(APP_NAME)_linux
+
+docker:
+	docker build -t $(DOCKER_IMAGE_NAME) .
+	@docker create --name extractor $(DOCKER_IMAGE_NAME):latest
+	docker cp extractor:/app/deploy/skejy_linux ./$(DEPLOY_DIR)/$(APP_NAME)_docker_build
+	@docker rm extractor
+	@echo "Docker build (linux) at ./$(DEPLOY_DIR)/$(APP_NAME)_docker_build"
 
 linux:
 	@mkdir -p $(LINUX_BUILD_DIR)

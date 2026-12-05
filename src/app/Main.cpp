@@ -16,7 +16,7 @@ int main(int argc, char **argv) {
     Fl::background(43, 45, 49); // discord ish color
 
     auto ctx = SkejyContext({
-        {"Tasks",      placeholder_view("Task View")},
+        {"Tasks",      placeholder_view("Tasks View")},
         {"Settings",   placeholder_view("Settings View")}
     });
 

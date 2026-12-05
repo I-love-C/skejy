@@ -1,114 +1,189 @@
-
 #include "Sidebar.hpp"
-#include <FL/Enumerations.H>
 #include <FL/Fl.H>
-#include <FL/Fl_Window.H>
-#include <FL/fl_draw.H>
+#include <FL/Fl_Button.H>
 #include <cmath>
+#include <optional>
 
+/**
+ * This namespace contains items used only by this implementation of a Sidebar
+ * unsure if this will ever be made public or if these will become the base classes or just components
+ * kept here for now
+ */
+namespace {
+    class SidebarButton : public Fl_Button {
+        std::string full_text;
+    public:
+        SidebarButton(const char* txt, void* payload, Fl_Callback* callback)
+            : Fl_Button(0, 0, 0, 0, ""), full_text(txt)
+        {
+            box(FL_FLAT_BOX);
+            color(fl_rgb_color(30, 31, 34));
+            labelcolor(FL_WHITE);
+            clear_visible_focus();
 
-Sidebar::Sidebar(Fl_Flex* parent, const std::vector<std::string>& tab_names)
-    : Fl_Flex(0,0,0,0), parent_container(parent), labels(tab_names)
-{
-    type(Fl_Flex::COLUMN);
-    box(FL_FLAT_BOX);
-    color(fl_rgb_color(30, 31, 34));
+            user_data(payload);
+            this->callback(callback);
+        }
 
-    for (size_t i = 0; i < labels.size(); i++) {
-        auto btn = new Fl_Button(0,0,0,0);
-        btn->box(FL_FLAT_BOX);
-        btn->color(fl_rgb_color(30, 31, 34));
-        btn->labelcolor(FL_WHITE);
-        btn->clear_visible_focus();
+        void set_text_visible(bool visible) {
+            label(visible ? full_text.c_str() : "");
+        }
+    };
 
-        btn->callback(btn_cb, (void*)i);
-        buttons.push_back(btn);
-        fixed(btn, 40);
-    }
-    end();
-}
+    /**
+     * SidebarAnimator
+     */
+    class SidebarAnimator {
+        Fl_Flex* parent;
+        Fl_Widget* target;
 
-void Sidebar::set_callback(std::function<void(int)> cb) { on_click = cb; }
+        static constexpr double MIN_WIDTH = 15.0;
+        static constexpr double MAX_WIDTH = 150.0;
+        static constexpr double TEXT_THRESHOLD = MIN_WIDTH + (MAX_WIDTH - MIN_WIDTH) * 0.6;
 
-void Sidebar::update_sidebar_items_visuals() {
-    auto btn_color = current_state == State::Expanded ? color_active : color_idle;
-    buttons[active_index]->color(btn_color);
-    redraw();
+        double current_width = MIN_WIDTH;
+        double target_width = MIN_WIDTH;
+        bool running = false;
+
+        constexpr static double animation_fps = 1.0/120.0;
+        constexpr static double ease_in_out_speed = 0.3; // [0,1], can go higher but useless
+
+        std::function<void(bool)> on_text_reveal;
+
+        /*
+         * Sidebar ease in and out animation callback
+         * Runs a callback to to show labels since during animation they might be squished
+         */
+        static void timer_cb(void* data) {
+            auto* anim = static_cast<SidebarAnimator*>(data);
+            anim->current_width += (anim->target_width - anim->current_width) * ease_in_out_speed;
+
+            if (std::abs(anim->target_width - anim->current_width) < 1.0) {
+                anim->current_width = anim->target_width;
+                anim->running = false;
+            } else {
+                Fl::repeat_timeout(animation_fps, timer_cb, anim);
+            }
+
+            anim->parent->fixed(anim->target, (int)anim->current_width);
+            anim->parent->layout();
+            anim->parent->redraw();
+
+            if (anim->on_text_reveal) {
+                bool show = anim->current_width > TEXT_THRESHOLD;
+                anim->on_text_reveal(show);
+            }
+        }
+
+    public:
+        SidebarAnimator(Fl_Widget* t, Fl_Flex* p, std::function<void(bool)> reveal_callback)
+        : target(t), parent(p), on_text_reveal(reveal_callback) {}
+
+        void set_expanded(bool expand) {
+            target_width = expand ? MAX_WIDTH : MIN_WIDTH;
+            if (!running) {
+                running = true;
+                Fl::add_timeout(animation_fps, timer_cb, this);
+            }
+        }
+
+        bool is_expanded() const { return target_width == MAX_WIDTH; }
+    };
 }
 
 /**
- * Sets the selected and last selected options background color
- * and updates the active_index
+ * Sidebar::Impl
+ * Contains the essentials of a sidebar along with the current preset in terms of
+ * Themes, Animator and current look (in the constructor)
  */
-void Sidebar::set_active(int index) {
-    if (active_index == index) return;
+struct Sidebar::Impl {
+    Sidebar* self;
 
-    buttons[active_index]->color(color_idle);
-    active_index = index;
+    std::vector<SidebarButton*> buttons;
+    std::function<void(int)> on_click;
+    std::optional<int> active_index = std::nullopt;
 
-    if (current_state == State::Expanded)
-        buttons[active_index]->color(color_active);
+    struct Theme {
+        const Fl_Color active = fl_rgb_color(88, 101, 242);
+        const Fl_Color idle = fl_rgb_color(30, 31, 34);
+    } theme;
 
-    redraw();
-}
+    SidebarAnimator animator;
 
-void Sidebar::btn_cb(Fl_Widget* w, void* data) {
-    auto sb = (Sidebar*)w->parent();
-    if (sb->on_click) sb->on_click((long)data);
-}
+    Impl(Sidebar* self_ptr, Fl_Flex* parent, const std::vector<std::string>& tab_names)
+        : self(self_ptr),
+          animator(self_ptr, parent, [this](bool show_text) {
+              for (auto* btn : buttons) btn->set_text_visible(show_text);
+        })
+    {
+        self->type(Fl_Flex::COLUMN);
+        self->box(FL_FLAT_BOX);
+        self->color(theme.idle);
 
-int Sidebar::handle(int event) {
-    int ret = Fl_Flex::handle(event);
+        for (const auto& name : tab_names) {
+            auto button = new SidebarButton(name.c_str(), this, Impl::button_callback);
+            buttons.push_back(button);
+            self->fixed(button, 40);
+        }
+        self->end();
+    }
 
-    if (event == FL_ENTER || event == FL_LEAVE || event == FL_MOVE) {
-        bool inside = Fl::event_inside(this);
-        auto new_state = inside ? State::Expanded : State::Collapsed;
-
-        if (new_state != current_state) {
-            current_state = new_state;
-            target_width = (current_state == State::Expanded) ? width_expanded : width_collapsed;
-
-            update_sidebar_items_visuals();
-
-            if (!animating) {
-                animating = true;
-                Fl::add_timeout(1.0/60.0, timer_cb, this);
+    static void button_callback(Fl_Widget* widget, void* data) {
+        auto pimpl = static_cast<Sidebar::Impl*>(data);
+        for (int i = 0; i < pimpl->buttons.size(); i++) {
+            if (pimpl->buttons[i] == widget) {
+                if (pimpl->on_click) pimpl->on_click(i);
+                break;
             }
         }
     }
+};
+
+Sidebar::Sidebar(Fl_Flex* parent, const std::vector<std::string>& tab_names)
+    : Fl_Flex(0,0,0,0), s_impl(std::make_unique<Impl>(this, parent, tab_names)) {
+    if (!tab_names.empty()) set_active(0);
+}
+
+Sidebar::~Sidebar() = default;
+
+void Sidebar::set_callback(std::function<void(int)> callback) {
+    s_impl->on_click = callback;
+}
+
+/**
+ * Sidebar::set_active
+ * Sets the current active index in the sidebar menu AND deactivates the last one
+ */
+void Sidebar::set_active(int index) {
+    if (s_impl->active_index == index) return;
+
+    if (s_impl->active_index.has_value())
+        s_impl->buttons[s_impl->active_index.value()]->color(s_impl->theme.idle);
+
+    s_impl->active_index = index;
+
+    if (s_impl->animator.is_expanded())
+        s_impl->buttons[index]->color(s_impl->theme.active);
+
+    redraw();
+}
+/**
+ * Sidebar::handle
+ * Called when widget receives an event, here is where the custom animation logic gets hooked in
+ */
+int Sidebar::handle(int event) {
+    int ret = Fl_Flex::handle(event);
+
+    if (event == FL_ENTER || event == FL_LEAVE) {
+        bool inside = Fl::event_inside(this);
+
+        s_impl->animator.set_expanded(inside);
+
+        if (s_impl->active_index.has_value()) {
+            auto color = inside ? s_impl->theme.active : s_impl->theme.idle;
+            s_impl->buttons[s_impl->active_index.value()]->color(color);
+            redraw();
+        }
+    }
     return ret;
-}
-
-void Sidebar::timer_cb(void* data) {
-    auto sidebar = static_cast<Sidebar*>(data);
-
-    sidebar->current_width += (sidebar->target_width - sidebar->current_width) * 0.3;
-
-    if (std::abs(sidebar->target_width - sidebar->current_width) < 1.0) {
-        sidebar->current_width = sidebar->target_width;
-        sidebar->animating = false;
-    } else {
-        Fl::repeat_timeout(1.0/60.0, timer_cb, sidebar);
-    }
-
-    double text_reveal_threshold = sidebar->width_collapsed + ((sidebar->width_expanded - sidebar->width_collapsed) * 0.6);
-
-    for (size_t i = 0; i < sidebar->buttons.size(); i++) {
-        auto text_if_visible = sidebar->current_width > text_reveal_threshold ? sidebar->labels[i].c_str() : "";
-        sidebar->buttons[i]->copy_label(text_if_visible);
-    }
-
-    sidebar->parent_container->fixed(sidebar, (int)sidebar->current_width);
-    sidebar->parent_container->layout();
-    sidebar->parent_container->redraw();
-}
-
-void Sidebar::draw() {
-    Fl_Flex::draw();
-
-    if (current_width <= width_collapsed + 1.0) {
-        fl_color(FL_WHITE);
-        fl_font(FL_HELVETICA, 14);
-        fl_draw("@<", x(), y(), w(), h(), FL_ALIGN_CENTER);
-    }
 }
