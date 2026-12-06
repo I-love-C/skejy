@@ -76,8 +76,8 @@ namespace {
         }
 
     public:
-        SidebarAnimator(Fl_Widget* t, Fl_Flex* p, std::function<void(bool)> reveal_callback)
-        : target(t), parent(p), on_text_reveal(reveal_callback) {}
+        SidebarAnimator(Fl_Widget* _, Fl_Flex* p, std::function<void(bool)> reveal_callback)
+        : parent(p), on_text_reveal(reveal_callback) {}
 
         void set_expanded(bool expand) {
             target_width = expand ? MAX_WIDTH : MIN_WIDTH;
@@ -130,7 +130,9 @@ struct Sidebar::Impl {
 
     static void button_callback(Fl_Widget* widget, void* data) {
         auto pimpl = static_cast<Sidebar::Impl*>(data);
-        for (int i = 0; i < pimpl->buttons.size(); i++) {
+        auto button_count = static_cast<int>(pimpl->buttons.size());
+
+        for (int i = 0; i < button_count; i++) {
             if (pimpl->buttons[i] == widget) {
                 if (pimpl->on_click) pimpl->on_click(i);
                 break;

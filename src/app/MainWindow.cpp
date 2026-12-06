@@ -1,5 +1,5 @@
 #include "MainWindow.hpp"
-#include "Sidebar.hpp"
+#include "../ui/components/Sidebar.hpp"
 #include "../app/AppContext.hpp"
 #include <FL/Enumerations.H>
 #include <FL/Fl_Flex.H>
@@ -51,7 +51,7 @@ struct MainWindow::Impl {
         auto container = new Fl_Flex(0, 0, 0, 0);
         container->type(Fl_Flex::ROW);
 
-        for (const auto& route : ctx->routes) {
+        for (const auto& route : routes) {
             container->add(route.view_widget);
             route.view_widget->hide();
         }

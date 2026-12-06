@@ -23,14 +23,14 @@ docker:
 linux:
 	@mkdir -p $(LINUX_BUILD_DIR)
 	@mkdir -p $(DEPLOY_DIR)
-	cd $(LINUX_BUILD_DIR) && cmake ../.. && make
+	cd $(LINUX_BUILD_DIR) && cmake ../.. && make -j$(nproc)
 	@cp $(LINUX_BUILD_DIR)/$(APP_NAME) $(DEPLOY_DIR)/$(APP_NAME)_linux
 	@echo "Linux build at ./$(DEPLOY_DIR)/$(APP_NAME)_linux"
 
 windows:
 	@mkdir -p $(WINDOWS_BUILD_DIR)
 	@mkdir -p $(DEPLOY_DIR)
-	cd $(WINDOWS_BUILD_DIR) && cmake -DCMAKE_TOOLCHAIN_FILE=$(WINDOWS_TOOLCHAIN) ../.. && make
+	cd $(WINDOWS_BUILD_DIR) && cmake -DCMAKE_TOOLCHAIN_FILE=$(WINDOWS_TOOLCHAIN) ../.. && make  -j$(nproc)
 	@cp $(WINDOWS_BUILD_DIR)/$(APP_NAME).exe $(DEPLOY_DIR)/$(APP_NAME)_windows.exe
 	@echo "Windows build ready in $(DEPLOY_DIR)/"
 
