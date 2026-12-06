@@ -75,7 +75,6 @@ struct VoiceNotesView::Impl {
     void handle_transcription(std::string new_text, bool is_partial) {
         if (staging_start_pos > text_buffer->length()) staging_start_pos = text_buffer->length();
 
-        if (new_text.compare("[BLANK_AUDIO]") == 0) return;
         text_buffer->replace(staging_start_pos, text_buffer->length(), new_text.c_str());
 
         text_editor->insert_position(text_buffer->length());
