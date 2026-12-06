@@ -6,6 +6,8 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_BUILD_TYPE "Release")
 
+enable_testing()
+
 find_package(FLTK CONFIG REQUIRED)
 find_package(Threads REQUIRED)
 
@@ -14,3 +16,4 @@ add_subdirectory(third_party)
 add_subdirectory(src/core)
 add_subdirectory(src)
 add_subdirectory(tests)
+  

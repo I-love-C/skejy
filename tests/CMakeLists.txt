@@ -9,3 +9,10 @@ target_link_libraries(skejy_tests PRIVATE skejy_core GTest::gtest_main)
 
 include(GoogleTest)
 gtest_discover_tests(skejy_tests)
+
+add_custom_command(
+    TARGET skejy_tests POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+    ${CMAKE_CURRENT_SOURCE_DIR}/assets
+    $<TARGET_FILE_DIR:skejy_tests>/assets
+)

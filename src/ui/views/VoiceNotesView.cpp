@@ -32,8 +32,20 @@ namespace {
     }
 }
 
+
 struct VoiceNotesView::Impl {
     VoiceNotesView* self;
+
+    struct TranscriptionPayload {
+        VoiceNotesView::Impl* pimpl;
+        std::string text;
+        bool partial;
+    };
+
+    struct ErrorPayload {
+        VoiceNotesView::Impl* pimpl;
+        std::string err;
+    };
 
     Microphone mic;
     Transcriber transcriber;
@@ -92,6 +104,18 @@ struct VoiceNotesView::Impl {
         record_btn->color(fl_rgb_color(43, 45, 49));
     }
 
+    static void ui_transcription_cb(void* userdata) {
+        auto* payload = static_cast<TranscriptionPayload*>(userdata);
+        payload->pimpl->handle_transcription(payload->text, payload->partial);
+        delete payload;
+    }
+
+    static void ui_error_cb(void* userdata) {
+        auto* payload = static_cast<ErrorPayload*>(userdata);
+        payload->pimpl->handle_error(payload->err);
+        delete payload;
+    }
+
     static void btn_cb(Fl_Widget* w, void* data) {
         auto* pimpl = static_cast<VoiceNotesView::Impl*>(data);
 
@@ -108,8 +132,14 @@ struct VoiceNotesView::Impl {
             pimpl->staging_start_pos = pimpl->text_buffer->length();
 
             pimpl->transcriber.start_processing(pimpl->shared_buffer,
-                [pimpl](std::string text, bool partial) { pimpl->handle_transcription(text, partial); },
-                [pimpl](std::string err) { pimpl->handle_error(err); }
+                [pimpl](std::string text, bool partial) {
+                    auto* payload = new TranscriptionPayload{pimpl, text, partial};
+                    Fl::awake(ui_transcription_cb, payload);
+                },
+                [pimpl](std::string err) {
+                    auto* payload = new ErrorPayload{pimpl, err};
+                    Fl::awake(ui_error_cb, payload);
+                }
             );
 
             pimpl->mic.start(pimpl->shared_buffer);

@@ -5,7 +5,6 @@
 #include <vector>
 #include <future>
 #include <cstdlib>
-#include <FL/Fl.H>
 #include "whisper.h"
 
 struct TranscriptionPayload {
@@ -67,12 +66,7 @@ struct Transcriber::Impl {
 
         if (on_error) {
             std::string msg = "Model file not found at:\n" + whisper_model_path;
-            auto* err = new ErrorPayload{on_error, msg};
-            Fl::awake([](void* data) {
-                auto* payload = static_cast<ErrorPayload*>(data);
-                payload->ui_callback(payload->error_msg);
-                delete payload;
-            }, err);
+            on_error(msg);
         }
 
         is_processing = false;
@@ -105,13 +99,7 @@ struct Transcriber::Impl {
 
     void dispatch_text_to_ui(const std::string& text, bool is_final) {
         if (text.empty() || !on_transcribed) return;
-
-        auto* payload = new TranscriptionPayload{on_transcribed, text, !is_final};
-        Fl::awake([](void* data) {
-            auto* payload = static_cast<TranscriptionPayload*>(data);
-            payload->ui_callback(payload->text, payload->is_partial);
-            delete payload;
-        }, payload);
+        on_transcribed(text, !is_final);
     }
 
     void worker_loop() {
