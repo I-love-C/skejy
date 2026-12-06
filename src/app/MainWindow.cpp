@@ -1,6 +1,6 @@
 #include "MainWindow.hpp"
 #include "../ui/components/Sidebar.hpp"
-#include "../app/AppContext.hpp"
+#include "AppContext.hpp"
 #include <FL/Enumerations.H>
 #include <FL/Fl_Flex.H>
 #include <vector>

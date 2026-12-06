@@ -20,6 +20,9 @@ docker:
 	@docker rm extractor
 	@echo "Docker build (linux) at ./$(DEPLOY_DIR)/$(APP_NAME)_docker_build"
 
+test: linux
+	cd $(LINUX_BUILD_DIR) && ctest --output-on-failure
+
 linux:
 	@mkdir -p $(LINUX_BUILD_DIR)
 	@mkdir -p $(DEPLOY_DIR)

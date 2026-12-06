@@ -22,7 +22,7 @@ WORKDIR /opt
 RUN wget https://github.com/fltk/fltk/archive/refs/tags/release-1.4.5.tar.gz -O fltk.tar.gz && \
     tar -xzf fltk.tar.gz
 
-# buld from source
+# build from source
 RUN cd fltk-release-1.4.5 &&            \
     cmake -B build                      \
           -DCMAKE_BUILD_TYPE=Release    \
