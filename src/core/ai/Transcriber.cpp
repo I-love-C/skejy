@@ -4,6 +4,7 @@
 #include <atomic>
 #include <vector>
 #include <future>
+#include <cstdlib>
 #include <FL/Fl.H>
 #include "whisper.h"
 
@@ -19,7 +20,7 @@ struct ErrorPayload {
 };
 
 struct Transcriber::Impl {
-    const char* whisper_model_path = "ggml-tiny.en-q5_1.bin";
+    std::string whisper_model_path;
 
     static constexpr float MIN_WINDOW_SECONDS = 0.5f, MAX_WINDOW_SECONDS = 2.0f;
 
@@ -40,9 +41,11 @@ struct Transcriber::Impl {
               min_samples_required(static_cast<size_t>(sr * 0.5f)),
               max_samples_required(static_cast<size_t>(sr * 4.0f))
         {
-        future_ctx = std::async(std::launch::async, [&]() {
+        const char* env_path = std::getenv("SKEJY_MODEL_PATH");
+        whisper_model_path = env_path ? env_path : "ggml-tiny.en-q5_1.bin";
+        future_ctx = std::async(std::launch::async, [this]() {
             whisper_context_params ctx_params = whisper_context_default_params();
-            return whisper_init_from_file_with_params(whisper_model_path, ctx_params);
+            return whisper_init_from_file_with_params(whisper_model_path.c_str(), ctx_params);
         });
     }
 
@@ -63,7 +66,7 @@ struct Transcriber::Impl {
         if (whisper_ctx) return true;
 
         if (on_error) {
-            std::string msg = std::string("Model file ") + whisper_model_path + " not found!";
+            std::string msg = "Model file not found at:\n" + whisper_model_path;
             auto* err = new ErrorPayload{on_error, msg};
             Fl::awake([](void* data) {
                 auto* payload = static_cast<ErrorPayload*>(data);

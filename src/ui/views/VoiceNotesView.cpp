@@ -20,6 +20,8 @@ namespace {
         return editor;
     }
 
+    const char * record_button_idle_label = "Record (Space to start)";
+    const char * record_button_active_label = "Recording (Space to end)";
     Fl_Button* create_record_button(Fl_Callback* cb, void* user_data) {
         auto* btn = new Fl_Button(0, 0, 0, 0, "Record (Space to start)");
         btn->box(FL_FLAT_BOX);
@@ -86,7 +88,7 @@ struct VoiceNotesView::Impl {
     void handle_error(std::string error_msg) {
         fl_alert("%s", error_msg.c_str());
         mic.stop();
-        record_btn->label("Record (Space to start)");
+        record_btn->label(record_button_idle_label);
         record_btn->color(fl_rgb_color(43, 45, 49));
     }
 
@@ -97,10 +99,10 @@ struct VoiceNotesView::Impl {
             pimpl->mic.stop();
             pimpl->transcriber.stop_processing();
 
-            pimpl->record_btn->label("Record (Space to start)");
+            pimpl->record_btn->label(record_button_idle_label);
             pimpl->record_btn->color(fl_rgb_color(43, 45, 49));
         } else {
-            pimpl->record_btn->label("Recording (Space to end)");
+            pimpl->record_btn->label(record_button_active_label);
             pimpl->record_btn->color(fl_rgb_color(237, 66, 69));
 
             pimpl->staging_start_pos = pimpl->text_buffer->length();
